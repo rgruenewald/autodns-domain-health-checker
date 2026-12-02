@@ -16,6 +16,8 @@ services:
       - ./reports:/app/reports
       # Mount DKIM config with read-only access
       - ./dkim.config.json:/app/dkim.config.json:ro
+    init: true
+    stop_grace_period: 15s
     restart: unless-stopped
     # Resource limits to prevent runaway processes
     deploy:
@@ -26,15 +28,11 @@ services:
         reservations:
           cpus: '0.25'
           memory: 128M
-    # Note: read_only filesystem and no-new-privileges removed to allow cron to function
+    # Scheduler state is local to this container run, not part of the reports mount.
     tmpfs:
       - /tmp
-      - /var/spool/cron
-    # Drop unnecessary capabilities
     cap_drop:
       - ALL
+    # Keep write access to host-owned report directories as before.
     cap_add:
-      - SETGID
-      - SETUID
-      - CHOWN
       - DAC_OVERRIDE

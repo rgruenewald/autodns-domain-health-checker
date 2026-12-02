@@ -23,7 +23,7 @@ npm start
 
 Dry-run: `npm start -- --dry-run` or set `DRY_RUN=true` in `.env`.
 
-## Docker (with Cron)
+## Docker (scheduled checks)
 
 ```bash
 cp .env.example .env
@@ -31,7 +31,23 @@ cp dkim.config.example.json dkim.config.json
 docker-compose up -d --build
 ```
 
-Default cron: 1:00 AM and 1:00 PM. Edit `crontab`, then `docker-compose up -d --build`.
+The container runs the scheduler in the foreground. Checks are scheduled daily at
+01:00 and 13:00 UTC. On startup it waits for the next slot, without replaying older
+slots. The first run is not overdue until its one-hour completion window ends.
+
+The local Docker healthcheck runs every 30 seconds with a 10-second startup grace.
+After two failed probes the container is `unhealthy` (normally within a minute of
+the deadline). It checks that a scheduled run exited successfully before 02:00 or
+14:00 UTC, respectively. A DNS finding does not count as a scheduler failure. A
+missing or stale completion cannot be fixed by running a manual check; the next
+on-time scheduled completion restores health. Health status alone does not
+restart a Docker container. If the scheduler exits, the container exits too.
+
+Runs never overlap. A stuck run is reported as overdue and can block subsequent
+runs. On stop, the scheduler sends SIGTERM to the active check and waits for it,
+forcing termination after five seconds if needed. A stopped run does not count as
+a completion. Scheduler messages go to `docker compose logs`; check output remains
+in `reports/cron.log`.
 
 Manual execution inside container:
 ```bash
